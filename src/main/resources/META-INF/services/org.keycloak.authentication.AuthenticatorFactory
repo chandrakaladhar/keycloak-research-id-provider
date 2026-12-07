@@ -1,1 +1,2 @@
 au.edu.sydney.research.keycloak.researchid.EnsureResearchIdAuthenticatorFactory
+au.edu.sydney.research.keycloak.researchid.handover.AafHandOverAuthenticatorFactory

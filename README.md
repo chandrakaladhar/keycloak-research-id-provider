@@ -101,6 +101,14 @@ By hand, all in the `research-services` realm, in this order:
 4. **Other ways in** (only if people can sign in without a provider, for example with a password): add **Research id** as a *Required* step at the end of that flow's forms sub-flow.
 5. **Put it in tokens, for every service.** *Client scopes → Create client scope*: `research-id`, type *Default*, *Include in token scope* on. Add a mapper *By configuration → User Attribute*: user attribute `research_id`, token claim name `research_id`, claim JSON type String, added to the ID token, access token, userinfo and introspection. Then add the scope to each client (`research-portal`, AIS, …) as a **default** scope, so every token carries it.
 
+## The AAF hand-over step
+
+The same jar carries a second sign-in step, **AAF hand-over** (`aaf-hand-over`), for the portal's University of Sydney provider (portal ADR 0059). The realm has two AAF providers: `aaf` for every institution, and `aaf-usyd`, AAF with the University's `entityID` built into its authorization URL. Keycloak holds one link per provider, so keeping Sydney apart lets one account hold a Sydney login and another institution's AAF login at once.
+
+Someone can still pick the University of Sydney at AAF's institution list through `aaf`. The hand-over catches that: it's the first step of the realm's first broker login flow, *Required*, configured with a source provider (`aaf`), a target (`aaf-usyd`), an imported attribute (`idp_schac_home_organization`) and a value (`sydney.edu.au`). When a first sign-in through the source has that value, it repeats the client's own authorization request (redirect URI, state, nonce, PKCE challenge, any `kc_action`) with `kc_idp_hint=aaf-usyd`. AAF's open session makes the second trip silent, and the person lands on the account that holds their `aaf-usyd` link, or gets a new account with it. Otherwise the step succeeds and does nothing.
+
+It only ever sees first sign-ins (a provider link that doesn't exist yet), which is the case to catch: a Sydney login is never linked to `aaf`. It doesn't depend on AAF giving the same subject on both providers. The portal's `scripts/configure-sign-in-claims.sh` (step 8) adds and configures it; by hand: *Authentication → (the realm's first broker login flow) → Add step → AAF hand-over*, move it to the top, set *Required*, and fill in its settings.
+
 ## Operating notes
 
 - **A second database connection, briefly, at each sign-in.** The reservation lookup (and, the first time, the insert) runs in its own short transaction, on a second connection from Keycloak's pool while the sign-in holds one. Keep `KC_DB_POOL_MAX_SIZE` comfortably above peak concurrent sign-ins.
